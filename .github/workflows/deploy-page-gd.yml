@@ -1,4 +1,3 @@
-.github/workflows/deploy-page-gd.yml
 name: Deploy to yzvkzv.page.gd
 
 on:
