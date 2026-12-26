@@ -1,6 +1,9 @@
 name: Deploy to yzvkzv.page.gd
 
 on:
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       server_dir:
@@ -28,7 +31,7 @@ jobs:
       FTP_HOST: ${{ secrets.FTP_HOST }}
       FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
       FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
-      SERVER_DIR: ${{ inputs.server_dir }}
+      SERVER_DIR: ${{ inputs.server_dir || 'htdocs/' }}
       DRY_RUN: ${{ inputs.dry_run }}
     steps:
       - name: Check out website
@@ -71,7 +74,7 @@ jobs:
       - name: Preview or deploy website
         shell: bash
         run: |
-          MIRROR_ARGS="--verbose --exclude-glob .git/ --exclude-glob .github/ --exclude-glob .ftp-deploy-sync-state.json"
+          MIRROR_ARGS="--verbose --no-perms --exclude-glob .git/ --exclude-glob .github/ --exclude-glob .ftp-deploy-sync-state.json"
           if [ "$DRY_RUN" = "true" ]; then
             MIRROR_ARGS="$MIRROR_ARGS --dry-run"
             echo "Dry run only: no files will be uploaded."
