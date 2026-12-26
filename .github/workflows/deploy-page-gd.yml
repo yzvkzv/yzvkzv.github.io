@@ -1,1 +1,90 @@
 .github/workflows/deploy-page-gd.yml
+name: Deploy to yzvkzv.page.gd
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_dir:
+        description: "FTP target directory"
+        required: true
+        default: "htdocs/"
+        type: string
+      dry_run:
+        description: "Only test connection and preview upload"
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-page-gd
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      FTP_HOST: ${{ secrets.FTP_HOST }}
+      FTP_USERNAME: ${{ secrets.FTP_USERNAME }}
+      FTP_PASSWORD: ${{ secrets.FTP_PASSWORD }}
+      SERVER_DIR: ${{ inputs.server_dir }}
+      DRY_RUN: ${{ inputs.dry_run }}
+    steps:
+      - name: Check out website
+        uses: actions/checkout@v4
+
+      - name: Validate FTP secrets
+        shell: bash
+        run: |
+          missing=0
+          for name in FTP_HOST FTP_USERNAME FTP_PASSWORD; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing repository secret: $name"
+              missing=1
+            fi
+          done
+          exit "$missing"
+
+      - name: Install lftp
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y lftp
+
+      - name: Test FTP connection and preview target
+        shell: bash
+        run: |
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_HOST" <<EOF
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate no
+          set net:max-retries 2
+          set net:timeout 20
+          echo "FTP root:"
+          cls -la /
+          echo "Target directory: $SERVER_DIR"
+          cls -la "$SERVER_DIR"
+          bye
+          EOF
+
+      - name: Preview or deploy website
+        shell: bash
+        run: |
+          MIRROR_ARGS="--verbose --exclude-glob .git/ --exclude-glob .github/ --exclude-glob .ftp-deploy-sync-state.json"
+          if [ "$DRY_RUN" = "true" ]; then
+            MIRROR_ARGS="$MIRROR_ARGS --dry-run"
+            echo "Dry run only: no files will be uploaded."
+          else
+            echo "Deploying website files to $SERVER_DIR"
+          fi
+          lftp -u "$FTP_USERNAME","$FTP_PASSWORD" "ftp://$FTP_HOST" <<EOF
+          set ftp:ssl-force true
+          set ftp:ssl-protect-data true
+          set ssl:verify-certificate no
+          set net:max-retries 2
+          set net:timeout 20
+          mirror --reverse $MIRROR_ARGS ./ "$SERVER_DIR"
+          bye
+          EOF
