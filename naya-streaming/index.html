@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Naya Streaming — Avatar VRM Full Body</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0a0a0a;color:#fff8e7;font-family:Inter,system-ui,sans-serif;overflow:hidden}
+#scene{position:fixed;inset:0}
+header{position:fixed;top:0;left:0;right:0;padding:14px 18px;display:flex;justify-content:space-between;pointer-events:none;z-index:3}
+h1{font-family:Georgia,serif;color:#d4af37;margin:0;font-size:22px}.sub{color:#f3d27a;font-size:12px}
+#bubble{position:fixed;left:50%;transform:translateX(-50%);bottom:150px;max-width:min(92vw,560px);background:rgba(10,10,10,.82);border:1px solid #d4af37;border-radius:16px;padding:12px 16px;text-align:center;font-size:17px;z-index:3;display:none}
+#panel{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;width:min(96vw,720px);background:rgba(26,26,26,.92);border:1px solid #d4af37;border-radius:18px;padding:12px;z-index:4}
+#log{max-height:74px;overflow:auto;font-size:13px;color:#f3d27a;margin-bottom:8px}
+.row{display:flex;gap:8px;flex-wrap:wrap}input{flex:1;min-width:180px;background:#0a0a0a;color:#fff8e7;border:1px solid #555;border-radius:10px;padding:11px}
+button{background:#d4af37;color:#0a0a0a;border:0;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer}
+button.ghost{background:transparent;color:#d4af37;border:1px solid #d4af37}
+#status{font-size:12px;color:#ccc;margin-top:8px}
+</style>
+<script type="importmap">{"imports":{
+"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/",
+"@pixiv/three-vrm":"https://cdn.jsdelivr.net/npm/@pixiv/three-vrm@3.1.0/lib/three-vrm.module.min.js"
+}}</script></head><body>
+<div id="scene"></div>
+<header><div><h1>✦ NAYA STREAMING</h1><div class="sub">Avatar VRM full body • suara wanita baca komentar</div></div><div class="sub">YZVKZV</div></header>
+<div id="bubble"></div>
+<div id="panel">
+<div id="log">Komentar akan muncul di sini…</div>
+<div class="row">
+<input id="comment" placeholder="Tulis komentar, Naya akan membacanya…">
+<button id="speak">🔊 Bacakan</button>
+<button id="demo" class="ghost">▶ Demo komentar</button>
+<button id="wave" class="ghost">👋 Sapa</button>
+<label class="ghost" style="border:1px solid #d4af37;color:#d4af37;border-radius:10px;padding:11px 14px;font-weight:700;cursor:pointer">Ganti .vrm<input id="file" type="file" accept=".vrm" hidden></label>
+</div>
+<div id="status">Memuat avatar… seret untuk memutar kamera, cubit/scroll untuk zoom.</div>
+</div>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {VRMLoaderPlugin, VRMUtils} from '@pixiv/three-vrm';
+
+const statusEl=document.getElementById('status'), bubble=document.getElementById('bubble'), log=document.getElementById('log');
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2)); renderer.setSize(innerWidth,innerHeight);
+document.getElementById('scene').appendChild(renderer.domElement);
+const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0a0a0a); scene.fog=new THREE.Fog(0x0a0a0a,6,14);
+const camera=new THREE.PerspectiveCamera(32,innerWidth/innerHeight,.1,50); camera.position.set(0,1.35,4.2);
+const controls=new OrbitControls(camera,renderer.domElement); controls.target.set(0,.95,0); controls.enableDamping=true; controls.minDistance=1.2; controls.maxDistance=7;
+scene.add(new THREE.AmbientLight(0xfff2cc,.9));
+const key=new THREE.DirectionalLight(0xffffff,2.2); key.position.set(2,3,3); scene.add(key);
+const rim=new THREE.DirectionalLight(0xd4af37,1.6); rim.position.set(-2,2,-2); scene.add(rim);
+const disc=new THREE.Mesh(new THREE.CircleGeometry(1.15,64),new THREE.MeshStandardMaterial({color:0x1a1a1a,metalness:.6,roughness:.35}));
+disc.rotation.x=-Math.PI/2; scene.add(disc);
+const ring=new THREE.Mesh(new THREE.RingGeometry(1.08,1.15,64),new THREE.MeshBasicMaterial({color:0xd4af37,side:THREE.DoubleSide}));
+ring.rotation.x=-Math.PI/2; ring.position.y=.002; scene.add(ring);
+
+let vrm=null, speaking=false, waveUntil=0;
+const loader=new GLTFLoader(); loader.register(p=>new VRMLoaderPlugin(p));
+const DEFAULT_MODEL='https://pixiv.github.io/three-vrm/packages/three-vrm/examples/models/VRM1_Constraint_Twist_Sample.vrm';
+function loadModel(url,label){
+ statusEl.textContent='Memuat avatar '+label+'…';
+ loader.load(url,gltf=>{
+  if(vrm){scene.remove(vrm.scene); VRMUtils.deepDispose(vrm.scene);}
+  vrm=gltf.userData.vrm; VRMUtils.removeUnnecessaryVertices(gltf.scene); VRMUtils.removeUnnecessaryJoints(gltf.scene);
+  scene.add(vrm.scene);
+  const L=vrm.humanoid?.getNormalizedBoneNode('leftUpperArm'), R=vrm.humanoid?.getNormalizedBoneNode('rightUpperArm');
+  if(L)L.rotation.z=1.25; if(R)R.rotation.z=-1.25; // arms down from T-pose
+  statusEl.textContent='Avatar siap. Ketik komentar lalu Bacakan, atau tekan Demo komentar.';
+ },e=>{if(e.total)statusEl.textContent='Memuat avatar '+Math.round(e.loaded/e.total*100)+'%…';},
+ err=>{console.error(err);statusEl.textContent='Gagal memuat avatar. Cek koneksi, atau ganti file .vrm sendiri.';});
+}
+loadModel(new URLSearchParams(location.search).get('model')||DEFAULT_MODEL,'bawaan');
+document.getElementById('file').addEventListener('change',e=>{const f=e.target.files[0]; if(f)loadModel(URL.createObjectURL(f),f.name);});
+
+// --- Female TTS queue ---
+let queue=[], busy=false;
+function pickVoice(){
+ const vs=speechSynthesis.getVoices();
+ return vs.find(v=>/id[-_]ID/i.test(v.lang)&&/female|wanita|gadis|zira|siti|damayanti/i.test(v.name))
+     || vs.find(v=>/id[-_]ID/i.test(v.lang))
+     || vs.find(v=>/female|zira|samantha|google.*english/i.test(v.name)) || vs[0];
+}
+speechSynthesis.onvoiceschanged=()=>{};
+function enqueue(name,text){queue.push({name,text}); log.innerHTML+=`<div><b>${name}:</b> ${text}</div>`; log.scrollTop=1e6; next();}
+function next(){
+ if(busy||!queue.length)return; busy=true;
+ const {name,text}=queue.shift();
+ bubble.style.display='block'; bubble.textContent=`${name}: “${text}”`;
+ const u=new SpeechSynthesisUtterance(`${name} bilang: ${text}`);
+ u.lang='id-ID'; u.pitch=1.15; u.rate=1.0; const v=pickVoice(); if(v)u.voice=v;
+ speaking=true;
+ u.onend=u.onerror=()=>{speaking=false;busy=false;bubble.style.display='none';next();};
+ speechSynthesis.speak(u);
+}
+const input=document.getElementById('comment');
+function send(){const t=input.value.trim(); if(!t)return; input.value=''; enqueue('Penonton',t);}
+document.getElementById('speak').onclick=send;
+input.addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+document.getElementById('demo').onclick=()=>{
+ [['Raka','Halo Naya, semangat streamingnya!'],['Sinta','Avatarnya full body, keren banget!'],['Budi','Salam dari Pangandaran ya!'],['Dewi','Jangan lupa gabung Lokava dan cek lynk.id/yzvkzv']]
+ .forEach((c,i)=>setTimeout(()=>enqueue(c[0],c[1]),i*400));
+ waveUntil=performance.now()+3500;
+};
+document.getElementById('wave').onclick=()=>{waveUntil=performance.now()+3500; enqueue('Naya','Halo semuanya, aku Naya. Selamat datang di streaming Yusup!');};
+
+const clock=new THREE.Clock();
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=clock.getDelta(), t=clock.elapsedTime;
+ if(vrm){
+  const h=vrm.humanoid, em=vrm.expressionManager;
+  const hips=h?.getNormalizedBoneNode('hips'); if(hips)hips.position.y=Math.sin(t*1.6)*.012;
+  const chest=h?.getNormalizedBoneNode('chest')||h?.getNormalizedBoneNode('spine');
+  if(chest)chest.rotation.x=Math.sin(t*1.6)*.02;
+  const head=h?.getNormalizedBoneNode('head');
+  if(head){head.rotation.y=Math.sin(t*.5)*.12; head.rotation.z=Math.sin(t*.8)*.04;}
+  const la=h?.getNormalizedBoneNode('leftUpperArm'), ra=h?.getNormalizedBoneNode('rightUpperArm');
+  if(la)la.rotation.z=1.25+Math.sin(t*1.6)*.05;
+  if(ra){ // wave: raise right arm and oscillate forearm
+    const waving=performance.now()<waveUntil;
+    ra.rotation.z+=(((waving?-2.6:-1.25)+Math.sin(t*1.6)*.05)-ra.rotation.z)*Math.min(1,dt*8);
+    const rf=h?.getNormalizedBoneNode('rightLowerArm');
+    if(rf)rf.rotation.z=waving?Math.sin(t*10)*.5:0;
+  }
+  if(em){
+    em.setValue('blink',(t%3.7)<.12?1:0);
+    em.setValue('aa',speaking?Math.abs(Math.sin(t*11))*.85:0); // lip-sync kasar mengikuti TTS
+    em.setValue('happy',speaking?.35:.15);
+  }
+  vrm.update(dt);
+ }
+ controls.update(); renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+</script></body></html>
