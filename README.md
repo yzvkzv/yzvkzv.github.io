@@ -1,6 +1,6 @@
 # YZVKZV — Website Portofolio Yusup Supyana
 
-Website pribadi **Yusup Supyana (YZVKZV)**: developer, creator, music producer & trader dari Pangandaran, Indonesia. Identitas visual black-gold, motto **Never Surrender**.
+Website pribadi **Yusup Supyana (YZVKZV)**: developer, creator, music producer & trader dari Pangandaran, Indonesia. Identitas visual light krem-emas yang nyaman di mata, motto **Never Surrender**.
 
 **Live:** https://yzvkzv.github.io/ · mirror: https://yzvkzv.page.gd/
 
