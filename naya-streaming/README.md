@@ -6,7 +6,7 @@ Prototipe avatar streaming full body untuk Yusup Supyana (YZVKZV) & Muse.
 
 ## Fitur
 - Avatar **VRM full body** di browser: Three.js + `@pixiv/three-vrm` (CDN, tanpa build).
-- Tema black-gold, panggung cincin emas, orbit/zoom kamera.
+- Tema light krem-emas nyaman mata, panggung cincin emas, orbit/zoom kamera.
 - Idle hidup: napas, goyang halus, kedip, senyum; tombol **Sapa** = melambai.
 - **Suara wanita (TTS browser, id-ID)** membaca komentar dari antrean, dengan lip-sync kasar + balon teks.
 - Tombol **Demo komentar** untuk simulasi chat streaming.
